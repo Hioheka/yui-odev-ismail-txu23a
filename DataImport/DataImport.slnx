@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DataImport.Tests/DataImport.Tests.csproj" />
+  <Project Path="DataImport/DataImport.csproj" />
+</Solution>
