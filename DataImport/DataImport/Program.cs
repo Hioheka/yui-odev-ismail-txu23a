@@ -1,25 +1,39 @@
+using System.Text.Json.Serialization;
 using DataImport.Data;
 using DataImport.Processing;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(o => o
-    .UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+builder.Services.Configure<ImportOptions>(builder.Configuration.GetSection("Import"));
+// Connection string is read lazily so integration tests can override it.
+builder.Services.AddDbContext<AppDbContext>((sp, o) => o
+    .UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
     .UseSnakeCaseNamingConvention());
 
-builder.Services.AddControllers();
-builder.Services.Configure<ImportOptions>(builder.Configuration.GetSection("Import"));
 builder.Services.AddScoped<ImportProcessor>();
 builder.Services.AddSingleton<ImportQueue>();
 builder.Services.AddHostedService<ImportWorker>();
+
+// Upload size limit comes from Import:MaxFileSizeBytes (+1 MB for multipart overhead).
+builder.Services.AddOptions<FormOptions>().Configure<IOptions<ImportOptions>>((f, i) => f.MultipartBodyLengthLimit = i.Value.MaxFileSizeBytes + (1 << 20));
+builder.Services.AddOptions<KestrelServerOptions>().Configure<IOptions<ImportOptions>>((k, i) => k.Limits.MaxRequestBodySize = i.Value.MaxFileSizeBytes + (1 << 20));
+
+builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();
 
