@@ -47,4 +47,4 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();
 
-public partial class Program; // lets integration tests start the app
+public partial class Program; // lets integration tests start the app 

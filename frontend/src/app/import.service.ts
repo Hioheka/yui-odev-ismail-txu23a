@@ -37,11 +37,11 @@ export interface Paged<T> {
 }
 
 export const STATUS_LABELS: Record<ImportStatus, string> = {
-  Pending: 'Bekliyor',
-  Processing: 'İşleniyor',
-  Completed: 'Tamamlandı',
-  PartiallyCompleted: 'Kısmen Tamamlandı',
-  Failed: 'Başarısız',
+  Pending: 'Pending',
+  Processing: 'Processing',
+  Completed: 'Completed',
+  PartiallyCompleted: 'Partially Completed',
+  Failed: 'Failed',
 };
 
 export const isActive = (j: ImportJob) => j.status === 'Pending' || j.status === 'Processing';

@@ -1,0 +1,70 @@
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme((
+    color: (primary: mat.$azure-palette),
+    typography: Roboto,
+    density: 0,
+  ));
+}
+
+body {
+  margin: 0;
+  color-scheme: light;
+  background: #fff;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+mat-card {
+  margin-bottom: 20px;
+}
+
+table {
+  width: 100%;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+$status-colors: (
+  Pending: #6b7280,
+  Processing: #2563eb,
+  Completed: #15803d,
+  PartiallyCompleted: #b45309,
+  Failed: #b91c1c,
+);
+
+.status {
+  font-weight: 500;
+
+  @each $name, $color in $status-colors {
+    &.#{$name} {
+      color: $color;
+    }
+  }
+}
+
+// toast colors (bootstrap success / danger)
+.toast-success,
+.toast-error {
+  --mat-snack-bar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #fff;
+}
+
+.toast-success {
+  --mat-snack-bar-container-color: #198754;
+}
+
+.toast-error {
+  --mat-snack-bar-container-color: #dc3545;
+}
