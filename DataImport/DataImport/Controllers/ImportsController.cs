@@ -1,4 +1,6 @@
-﻿using DataImport.Data;
+﻿using System.Globalization;
+using CsvHelper;
+using DataImport.Data;
 using DataImport.Domain;
 using DataImport.Processing;
 using Microsoft.AspNetCore.Mvc;
@@ -100,6 +102,35 @@ public class ImportsController(AppDbContext db, ImportQueue queue, IOptions<Impo
         var total = await query.CountAsync(ct);
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return Ok(new PagedResult<ImportErrorDto>(items, page, pageSize, total));
+    }
+
+    /// <summary>Downloads the error report of one import as CSV (streamed, safe for large reports).</summary>
+    /// <param name="id">Import id.</param>
+    /// <param name="type">Optional filter: Validation or Duplicate.</param>
+    /// <param name="ct">Cancellation token.</param>
+    [HttpGet("{id:guid}/errors/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Export(Guid id, ImportErrorType? type, CancellationToken ct)
+    {
+        var job = await db.ImportJobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
+        if (job is null) return NotFound();
+
+        Response.ContentType = "text/csv; charset=utf-8";
+        Response.Headers.ContentDisposition = $"attachment; filename=\"errors-{id}.csv\"";
+        // UTF-8 with BOM so Excel shows Turkish characters correctly.
+        await using var writer = new StreamWriter(Response.Body, new System.Text.UTF8Encoding(true));
+        await using var csv = new CsvWriter(writer, CultureInfo.InvariantCulture);
+        csv.WriteField("Row Number"); csv.WriteField("Error Type"); csv.WriteField("Message"); csv.WriteField("Raw Data");
+        await csv.NextRecordAsync();
+        // Rows are streamed from the database straight into the response; the report is never held in memory.
+        await foreach (var e in ErrorQuery(id, type).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            csv.WriteField(e.RowNumber); csv.WriteField(e.ErrorType.ToString()); csv.WriteField(e.Message); csv.WriteField(e.RawData);
+            await csv.NextRecordAsync();
+        }
+        return new EmptyResult();
     }
 
     private IQueryable<ImportErrorDto> ErrorQuery(Guid id, ImportErrorType? type) =>
