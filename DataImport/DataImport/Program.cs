@@ -1,4 +1,5 @@
 using DataImport.Data;
+using DataImport.Processing;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,7 +9,8 @@ builder.Services.AddDbContext<AppDbContext>(o => o
     .UseSnakeCaseNamingConvention());
 
 builder.Services.AddControllers();
-
+builder.Services.Configure<ImportOptions>(builder.Configuration.GetSection("Import"));
+builder.Services.AddScoped<ImportProcessor>();
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
