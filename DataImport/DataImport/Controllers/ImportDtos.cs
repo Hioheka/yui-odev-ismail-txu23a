@@ -25,3 +25,5 @@ public sealed record ImportJobDto(
             j.ProcessedRows, j.SuccessRows, j.ErrorRows, j.DuplicateRows, j.FailureReason, summary);
     }
 }
+
+public sealed record ImportErrorDto(int RowNumber, ImportErrorType ErrorType, string Message, string RawData);

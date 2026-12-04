@@ -1,4 +1,6 @@
-﻿using DataImport.Data;
+﻿using System.Globalization;
+using CsvHelper;
+using DataImport.Data;
 using DataImport.Domain;
 using DataImport.Processing;
 using Microsoft.AspNetCore.Mvc;
@@ -82,6 +84,60 @@ public class ImportsController(AppDbContext db, ImportQueue queue, IOptions<Impo
         var job = await db.ImportJobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
         return job is null ? NotFound() : Ok(ImportJobDto.From(job));
     }
+
+    /// <summary>Invalid and duplicate rows of one import, ordered by row number.</summary>
+    /// <param name="id">Import id.</param>
+    /// <param name="type">Optional filter: Validation or Duplicate.</param>
+    /// <param name="page">1-based page.</param>
+    /// <param name="pageSize">1-500.</param>
+    /// <param name="ct">Cancellation token.</param>
+    [HttpGet("{id:guid}/errors")]
+    [ProducesResponseType<PagedResult<ImportErrorDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Errors(Guid id, ImportErrorType? type, int page = 1, int pageSize = 50, CancellationToken ct = default)
+    {
+        if (!await db.ImportJobs.AnyAsync(j => j.Id == id, ct)) return NotFound();
+        (page, pageSize) = Clamp(page, pageSize);
+        var query = ErrorQuery(id, type);
+        var total = await query.CountAsync(ct);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return Ok(new PagedResult<ImportErrorDto>(items, page, pageSize, total));
+    }
+
+    /// <summary>Downloads the error report of one import as CSV (streamed, safe for large reports).</summary>
+    /// <param name="id">Import id.</param>
+    /// <param name="type">Optional filter: Validation or Duplicate.</param>
+    /// <param name="ct">Cancellation token.</param>
+    [HttpGet("{id:guid}/errors/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Export(Guid id, ImportErrorType? type, CancellationToken ct)
+    {
+        var job = await db.ImportJobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
+        if (job is null) return NotFound();
+
+        Response.ContentType = "text/csv; charset=utf-8";
+        Response.Headers.ContentDisposition = $"attachment; filename=\"errors-{id}.csv\"";
+        // UTF-8 with BOM so Excel shows Turkish characters correctly.
+        await using var writer = new StreamWriter(Response.Body, new System.Text.UTF8Encoding(true));
+        await using var csv = new CsvWriter(writer, CultureInfo.InvariantCulture);
+        csv.WriteField("Row Number"); csv.WriteField("Error Type"); csv.WriteField("Message"); csv.WriteField("Raw Data");
+        await csv.NextRecordAsync();
+        // Rows are streamed from the database straight into the response; the report is never held in memory.
+        await foreach (var e in ErrorQuery(id, type).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            csv.WriteField(e.RowNumber); csv.WriteField(e.ErrorType.ToString()); csv.WriteField(e.Message); csv.WriteField(e.RawData);
+            await csv.NextRecordAsync();
+        }
+        return new EmptyResult();
+    }
+
+    private IQueryable<ImportErrorDto> ErrorQuery(Guid id, ImportErrorType? type) =>
+        db.ImportErrors.AsNoTracking()
+            .Where(e => e.ImportJobId == id && (type == null || e.ErrorType == type))
+            .OrderBy(e => e.RowNumber)
+            .Select(e => new ImportErrorDto(e.RowNumber, e.ErrorType, e.Message, e.RawData));
 
     private static (int, int) Clamp(int page, int pageSize) => (Math.Max(1, page), Math.Clamp(pageSize, 1, 500));
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
