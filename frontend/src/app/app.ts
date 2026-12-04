@@ -1,12 +1,15 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.css',
-  templateUrl: './app.html',
+  imports: [RouterOutlet, RouterLink],
+  template: `
+    <header>
+      <a routerLink="/" class="brand"><h1>Müşteri Veri Aktarımı</h1></a>
+      <a href="/swagger" target="_blank" rel="noopener" class="muted small">API dokümantasyonu</a>
+    </header>
+    <main><router-outlet /></main>
+  `,
 })
-export class App {
-  protected readonly title = signal('frontend');
-}
+export class App {}
