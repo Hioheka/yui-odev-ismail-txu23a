@@ -1,0 +1,77 @@
+<a mat-button routerLink="/">&larr; Back</a>
+
+@if (job(); as j) {
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>{{ j.fileName }}</mat-card-title>
+      <mat-card-subtitle><span class="status" [class]="j.status">{{ labels[j.status] }}</span></mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <mat-progress-bar mode="determinate" [value]="j.summary.progressPercent" />
+      <p>{{ j.processedRows | number }} / {{ j.totalRows | number }} rows processed</p>
+      @if (j.failureReason) {
+        <p class="error">{{ j.failureReason }}</p>
+      }
+
+      <table class="summary">
+        <tr><th>Total</th><td>{{ j.totalRows | number }}</td></tr>
+        <tr><th>Success</th><td>{{ j.successRows | number }}</td></tr>
+        <tr><th>Invalid</th><td>{{ j.errorRows | number }}</td></tr>
+        <tr><th>Duplicate</th><td>{{ j.duplicateRows | number }}</td></tr>
+        <tr><th>Success rate</th><td>{{ j.summary.successRate }}%</td></tr>
+        <tr><th>Duration</th><td>{{ j.summary.durationSeconds ?? '-' }} s</td></tr>
+        <tr><th>Uploaded</th><td>{{ j.uploadedAt | date: 'yyyy-MM-dd HH:mm:ss' }}</td></tr>
+      </table>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>Rejected Rows ({{ errorTotal() | number }})</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="actions">
+        <mat-button-toggle-group [value]="type()" (change)="setType($event.value)">
+          <mat-button-toggle value="">All</mat-button-toggle>
+          <mat-button-toggle value="Validation">Validation</mat-button-toggle>
+          <mat-button-toggle value="Duplicate">Duplicate</mat-button-toggle>
+        </mat-button-toggle-group>
+        <a mat-stroked-button [href]="api.exportUrl(id(), type())" download>Download CSV</a>
+      </div>
+
+      <table mat-table [dataSource]="errors()">
+        <ng-container matColumnDef="rowNumber">
+          <th mat-header-cell *matHeaderCellDef>Row</th>
+          <td mat-cell *matCellDef="let e">{{ e.rowNumber }}</td>
+        </ng-container>
+        <ng-container matColumnDef="errorType">
+          <th mat-header-cell *matHeaderCellDef>Type</th>
+          <td mat-cell *matCellDef="let e">{{ e.errorType }}</td>
+        </ng-container>
+        <ng-container matColumnDef="message">
+          <th mat-header-cell *matHeaderCellDef>Error</th>
+          <td mat-cell *matCellDef="let e">{{ e.message }}</td>
+        </ng-container>
+        <ng-container matColumnDef="rawData">
+          <th mat-header-cell *matHeaderCellDef>Raw data</th>
+          <td mat-cell *matCellDef="let e" class="raw">{{ e.rawData }}</td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+
+      @if (errors().length === 0) {
+        <p>No rejected rows.</p>
+      }
+
+      <div class="pager">
+        <button mat-button (click)="changePage(-1)" [disabled]="page() === 1">Previous</button>
+        <span>{{ page() }} / {{ pageCount() }}</span>
+        <button mat-button (click)="changePage(1)" [disabled]="page() >= pageCount()">Next</button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+} @else if (notFound()) {
+  <p class="error">Import not found.</p>
+}

@@ -1,0 +1,70 @@
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>Upload CSV</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="hint">
+      Columns: Customer ID, First Name, Last Name, National ID, Email, Phone, Birth Date, Created Date (max 200 MB)
+    </p>
+    <div class="upload">
+      <input #fileInput type="file" accept=".csv" hidden (change)="onFileChange($event)" />
+      <button mat-stroked-button (click)="fileInput.click()" [disabled]="uploading()">Choose File</button>
+      <span>{{ file()?.name ?? 'No file chosen' }}</span>
+      <button mat-flat-button (click)="upload()" [disabled]="!file() || uploading()">Upload</button>
+    </div>
+    @if (uploading()) {
+      <mat-progress-bar mode="determinate" [value]="uploadPercent()" />
+    }
+  </mat-card-content>
+</mat-card>
+
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>Upload History</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <table mat-table [dataSource]="jobs()">
+      <ng-container matColumnDef="fileName">
+        <th mat-header-cell *matHeaderCellDef>File</th>
+        <td mat-cell *matCellDef="let job"><a [routerLink]="['/imports', job.id]">{{ job.fileName }}</a></td>
+      </ng-container>
+      <ng-container matColumnDef="uploadedAt">
+        <th mat-header-cell *matHeaderCellDef>Date</th>
+        <td mat-cell *matCellDef="let job">{{ job.uploadedAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let job"><span class="status" [class]="job.status">{{ labels[job.status] }}</span></td>
+      </ng-container>
+      <ng-container matColumnDef="totalRows">
+        <th mat-header-cell *matHeaderCellDef>Total</th>
+        <td mat-cell *matCellDef="let job">{{ job.totalRows | number }}</td>
+      </ng-container>
+      <ng-container matColumnDef="successRows">
+        <th mat-header-cell *matHeaderCellDef>Success</th>
+        <td mat-cell *matCellDef="let job">{{ job.successRows | number }}</td>
+      </ng-container>
+      <ng-container matColumnDef="errorRows">
+        <th mat-header-cell *matHeaderCellDef>Invalid</th>
+        <td mat-cell *matCellDef="let job">{{ job.errorRows | number }}</td>
+      </ng-container>
+      <ng-container matColumnDef="duplicateRows">
+        <th mat-header-cell *matHeaderCellDef>Duplicate</th>
+        <td mat-cell *matCellDef="let job">{{ job.duplicateRows | number }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+
+    @if (jobs().length === 0) {
+      <p>No files uploaded yet.</p>
+    }
+
+    <div class="pager">
+      <button mat-button (click)="changePage(-1)" [disabled]="page() === 1">Previous</button>
+      <span>{{ page() }} / {{ pageCount() }}</span>
+      <button mat-button (click)="changePage(1)" [disabled]="page() >= pageCount()">Next</button>
+    </div>
+  </mat-card-content>
+</mat-card>

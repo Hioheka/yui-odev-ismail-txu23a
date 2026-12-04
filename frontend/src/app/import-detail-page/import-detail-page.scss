@@ -1,0 +1,28 @@
+mat-progress-bar {
+  margin-top: 8px;
+}
+
+.summary {
+  width: auto;
+  border-spacing: 0 4px;
+
+  th {
+    text-align: left;
+    font-weight: normal;
+    color: var(--mat-sys-on-surface-variant);
+    padding-right: 24px;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.raw {
+  font-family: monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
