@@ -80,4 +80,12 @@ public class CustomerValidatorTests
         Assert.Contains("Email", error);
         Assert.Contains("; ", error);
     }
+
+    [Fact]
+    public void Header_validation()
+    {
+        Assert.Null(CustomerValidator.ValidateHeader(["\uFEFFcustomer id", " First Name", "Last Name", "National ID", "Email", "Phone", "Birth Date", "Created Date"]));
+        Assert.NotNull(CustomerValidator.ValidateHeader(["Id", "Name"]));
+        Assert.NotNull(CustomerValidator.ValidateHeader(null));
+    }
 }

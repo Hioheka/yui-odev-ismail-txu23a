@@ -22,6 +22,20 @@ public static class CustomerValidator
     static readonly Regex PhoneNoise = new(@"[\s\-()]", RegexOptions.Compiled);
 
     /// <summary>
+    /// Checks that the CSV header has exactly the expected columns in the expected order.
+    /// Comparison ignores case, surrounding spaces and the UTF-8 BOM that Excel adds.
+    /// </summary>
+    /// <param name="header">The first record of the file, or <c>null</c> if the file is empty.</param>
+    /// <returns><c>null</c> when the header is valid; otherwise an error message listing the expected columns.</returns>
+    public static string? ValidateHeader(string[]? header)
+    {
+        var actual = header?.Select(h => h.Trim().TrimStart('\uFEFF')).ToArray() ?? [];
+        return actual.SequenceEqual(Headers, StringComparer.OrdinalIgnoreCase)
+            ? null
+            : $"Invalid CSV header. Expected: {string.Join(", ", Headers)}";
+    }
+
+    /// <summary>
     /// Validates a single CSV record against the customer business rules.
     /// All problems in the row are collected, not just the first one.
     /// </summary>
